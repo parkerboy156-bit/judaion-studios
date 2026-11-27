@@ -37,6 +37,7 @@ html.lenis body {
   --font-brand-secondary-heavy: "Avenir-Heavy", sans-serif;
   --font-brand-italic-thin-cn: "Helvetica-Thin-Italic", sans-serif;
   --font-brand-other: "Khand-Bold", sans-serif;
+  --font-brand-other-regular: "Khand-Regular", sans-serif;
   --font-brand-other-medium: "Khand-Medium", sans-serif;
   --font-brand-other-semi: "Khand-SemiBold", sans-serif;
 }
@@ -130,6 +131,16 @@ html.lenis body {
     url("/fonts/Khand-Bold.woff") format("woff"),
     url("/fonts/Khand-Bold.ttf") format("truetype");
   font-weight: 700;
+  font-display: swap;
+  font-style: normal;
+}
+
+@font-face {
+  font-family: "Khand-Regular";
+  src:
+    url("/fonts/Khand-Regular.woff2") format("woff2"),
+    url("/fonts/Khand-Regular.woff") format("woff");
+  font-weight: 400;
   font-display: swap;
   font-style: normal;
 }
@@ -1508,6 +1519,11 @@ video:not([controls]) {
   60%,100% { content: "..."; }
 }
 .loader-text-intro::after {
+  content: "...";
+  animation: introLoadingDots 1.2s steps(1) infinite;
+}
+/* Same cycling dots as a suffix on any text (e.g. the 503 "OFFLINE…"). */
+.cycling-dots::after {
   content: "...";
   animation: introLoadingDots 1.2s steps(1) infinite;
 }

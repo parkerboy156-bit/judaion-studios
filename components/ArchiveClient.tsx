@@ -18,6 +18,7 @@ import {
 import { useRouter, useSearchParams } from "next/navigation";
 import PdfReader from "./PdfReader";
 import LoaderScreen from "./LoaderScreen";
+import ArchiveOffline, { ARCHIVE_TIMEOUT_MS } from "./ArchiveOffline";
 import { hasInAppHistory } from "./ClientShell";
 
 const VIDEO_EXTS = ["mp4", "webm", "ogg"];
@@ -2311,6 +2312,7 @@ export default function ArchiveCatalogue({
   const [categories, setCategories] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
+  const [retrying, setRetrying] = useState(false); // quiet retry from the 503 screen
   const [activeCategory, setActiveCategory] = useState("All");
   /* The open project is DERIVED from ?project=, not held in state. Back and
      forward change the param, this recomputes, and the view follows — so the
@@ -2682,6 +2684,12 @@ export default function ArchiveCatalogue({
   // into a convincingly empty page — the cold-start "Nothing to see here" and
   // vanished categories were both this. Throwing puts them on the retry path.
   async function fetchOnce() {
+    // Dev-only test switch: /archivecatalogue/?offline=1 fails every request, so the 503 screen can be designed without touching Supabase.
+    if (
+      process.env.NODE_ENV === "development" &&
+      new URLSearchParams(window.location.search).has("offline")
+    )
+      throw new Error("Simulated outage (?offline)");
     const [projectsRes, categoriesRes] = await Promise.all([
       supabase
         .from("archive")
@@ -2702,27 +2710,37 @@ export default function ArchiveCatalogue({
     };
   }
 
-  async function fetchData() {
-    setLoading(true);
-    setLoadFailed(false);
-    const timer = new Promise((resolve) => setTimeout(resolve, 3000));
+  // `quiet` = a retry from the 503 screen: no loader, the screen just shows RETRYING.
+  async function fetchData(quiet = false) {
+    if (quiet) setRetrying(true);
+    else setLoading(true);
+    const timer = new Promise((resolve) => setTimeout(resolve, quiet ? 0 : 3000));
 
-    let data: { projects: any[]; categories: any[] } | null = null;
     // Cold starts are exactly when a request is most likely to fail: no warm
     // connection, and the database may still be waking. Two retries turn the
     // reload the user was doing by hand into something automatic.
-    for (let attempt = 0; attempt < 3; attempt++) {
-      try {
-        data = await fetchOnce();
-        break;
-      } catch (err) {
-        console.error(`Archive fetch failed (attempt ${attempt + 1}/3):`, err);
-        if (attempt < 2)
-          await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
+    const attempts = async () => {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          return await fetchOnce();
+        } catch (err) {
+          console.error(`Archive fetch failed (attempt ${attempt + 1}/3):`, err);
+          if (attempt < 2)
+            await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
+        }
       }
-    }
+      return null;
+    };
+    // A paused or unreachable database can STALL a request rather than fail
+    // it — supabase-js has no timeout, so this deadline is what turns a
+    // forever-loader into the 503 screen.
+    const data: { projects: any[]; categories: any[] } | null = await Promise.race([
+      attempts(),
+      new Promise<null>((r) => setTimeout(() => r(null), ARCHIVE_TIMEOUT_MS)),
+    ]);
 
     await timer;
+    setRetrying(false);
 
     if (!data) {
       // Leave whatever is already on screen alone — replacing it with empties
@@ -2731,6 +2749,7 @@ export default function ArchiveCatalogue({
       setLoading(false);
       return;
     }
+    setLoadFailed(false);
 
     setCategories([{ name: "All" }, ...data.categories]);
 
@@ -2868,6 +2887,11 @@ export default function ArchiveCatalogue({
         <LoaderScreen textClassName="loader-text-catalogue" />
       </div>
     );
+
+  // Nothing loaded at all → the 503 screen. A failed REFETCH with projects
+  // already on screen keeps them and falls through to the inline retry below.
+  if (loadFailed && projects.length === 0)
+    return <ArchiveOffline onRetry={() => fetchData(true)} retrying={retrying} />;
 
   return (
     <main className="relative" style={{ background: GROUND }}>
@@ -3105,7 +3129,7 @@ export default function ArchiveCatalogue({
               {loadFailed && (
                 <button
                   type="button"
-                  onClick={fetchData}
+                  onClick={() => fetchData()}
                   className="font-brand-secondary-thin text-[10px] uppercase tracking-[0.4em] text-white/50 hover:text-orange-500 border border-white/15 hover:border-orange-600/60 px-6 py-3 transition-colors cursor-pointer"
                 >
                   Retry
