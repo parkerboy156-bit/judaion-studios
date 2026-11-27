@@ -138,7 +138,7 @@ html.lenis body {
   font-family: "Khand-Medium";
   src:
     url("/fonts/Khand-Medium.woff2") format("woff2"),
-    url("/fonts/Khand-Medium.woff") format("woff"),;
+    url("/fonts/Khand-Medium.woff") format("woff");
   font-weight: 500;
   font-display: swap;
   font-style: normal;
@@ -148,7 +148,7 @@ html.lenis body {
   font-family: "Khand-SemiBold";
   src:
     url("/fonts/Khand-SemiBold.woff2") format("woff2"),
-    url("/fonts/Khand-SemiBold.woff") format("woff"),;
+    url("/fonts/Khand-SemiBold.woff") format("woff");
   font-weight: 600;
   font-display: swap;
   font-style: normal;

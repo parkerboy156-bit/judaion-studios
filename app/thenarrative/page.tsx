@@ -10,7 +10,39 @@ export const metadata: Metadata = {
   alternates: { canonical: '/thenarrative' },
 };
 
-export default function TheNarrativePage() {
+// Fonts the hero paints on first screen — preloaded so the 15vw headline doesn't swap from a fallback.
+const HERO_FONTS = [
+  '/fonts/Khand-Bold.woff2',
+  '/fonts/HelveticaNowDisplay-Cn.woff2',
+  '/fonts/AvenirLTProHeavy.woff2',
+];
 
-  return <TheNarrativeClient />;
+export default function TheNarrativePage() {
+  for (const href of HERO_FONTS) {
+    ReactDOM.preload(href, { as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' });
+  }
+
+  // Hero preload, one per breakpoint so each device fetches only its own plate.
+  // ReactDOM.preload has no `media`, hence raw links (React hoists them to <head>).
+  return (
+    <>
+      <link
+        rel="preload"
+        as="image"
+        type="image/avif"
+        href="/section-1-bg.avif"
+        media="(min-width: 1024px)"
+        fetchPriority="high"
+      />
+      <link
+        rel="preload"
+        as="image"
+        type="image/avif"
+        href="/section-1-bg-mobile.avif"
+        media="(max-width: 1023px)"
+        fetchPriority="high"
+      />
+      <TheNarrativeClient />
+    </>
+  );
 }

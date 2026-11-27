@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import ElevatorArrow from "./ElevatorArrow";
 import NarrativeVideoPlate from "./NarrativeVideoPlate";
@@ -73,8 +73,12 @@ const CORNER_POS: Record<Title["corner"], string> = {
   tr: "top-[10%] right-8 lg:right-16 text-right items-end",
   br: "top-[calc(10%+15rem)] right-8 lg:right-16 text-right items-end",
 };
+const noopSubscribe = () => () => {};
+
 export default function TheNarrative() {
   const isMobile = useIsMobile(1024); // swap the pinned Principles stage for the mobile version below lg
+  // False in the server HTML, true once hydrated — keeps desktop-only media out of what phones first paint.
+  const hydrated = useSyncExternalStore(noopSubscribe, () => true, () => false);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const outroRef = useRef<HTMLDivElement | null>(null);
   const [p, setP] = useState(0);
@@ -338,8 +342,11 @@ export default function TheNarrative() {
             for mix-blend-difference — the headline rendered as flat white instead
             of inverting. Guarded in JS so the element (and its request) never
             exists on mobile; `hidden` alone would still create the layer. The
-            grain is barely perceptible at phone size, so nothing is lost. */}
-        {!isMobile && (
+            grain is barely perceptible at phone size, so nothing is lost.
+            Also gated on `hydrated`: the server renders as desktop, so without
+            it phones got the video in the HTML and a flat-white headline until
+            the script removed it. */}
+        {hydrated && !isMobile && (
           <video
             autoPlay
             loop
@@ -668,6 +675,7 @@ export default function TheNarrative() {
             {/* TEXTURED BACKGROUND PLATE */}
             <img
               src="/section-3-bg.avif"
+              fetchPriority="low"
               alt=""
               aria-hidden="true"
               className="absolute inset-0 w-full h-full object-cover object-center"
@@ -708,6 +716,7 @@ export default function TheNarrative() {
             {/* CUTOUT — z-10, static. Stays put so PARKER's blend against it holds. */}
             <img
               src="/ZP-1.avif"
+              fetchPriority="low"
               alt="Zion Parker"
               className="absolute bottom-0 left-[2%] lg:left-[5%] z-10 h-[94%] lg:h-[98%] w-auto object-contain object-bottom pointer-events-none select-none"
             />
@@ -832,6 +841,7 @@ export default function TheNarrative() {
             >
               <img
                 src="/cta-bg.avif"
+                fetchPriority="low"
                 alt=""
                 aria-hidden="true"
                 className="absolute inset-0 w-full h-full object-cover pointer-events-none"
@@ -883,6 +893,7 @@ export default function TheNarrative() {
               {/* ORANGE BACKGROUND PLATE */}
               <img
                 src="/cta-bg.avif"
+                fetchPriority="low"
                 alt=""
                 aria-hidden="true"
                 className="absolute inset-0 w-full h-full object-cover pointer-events-none"

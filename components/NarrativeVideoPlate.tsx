@@ -59,7 +59,8 @@ export default function NarrativeVideoPlate({
       className={`absolute inset-0 pointer-events-none ${className}`}
       style={style}
     >
-      <img src={POSTER} alt="" aria-hidden="true" decoding="async" className={LAYER} />
+      {/* fetchPriority low: below the fold, so it mustn't queue ahead of the hero. */}
+      <img src={POSTER} alt="" aria-hidden="true" decoding="async" fetchPriority="low" className={LAYER} />
       <video
         src={SRC}
         poster={POSTER}
